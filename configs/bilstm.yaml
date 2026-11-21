@@ -1,0 +1,23 @@
+# Model A: BiLSTM + attention, learned embeddings, from scratch (owner: Teresa)
+#   sbatch -J bilstm slurm/gpu.sbatch configs/bilstm.yaml --final
+model: bilstm
+task: train
+split_version: v1
+seed: 0
+text_column: text
+
+vocab_size: 30000            # including <pad> and <unk>
+min_freq: 2
+max_len: 512                 # words; longer postings are truncated
+embed_dim: 128
+hidden_dim: 128              # per direction
+num_layers: 1
+dropout: 0.3
+
+batch_size: 64
+lr: 1.0e-3                   # Adam
+grad_clip: 1.0
+max_epochs: 15
+patience: 2                  # epochs without a better val macro-F1
+class_weighted_loss: true
+num_workers: 2

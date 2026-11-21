@@ -1,0 +1,26 @@
+# RQ2, stronger model (if timing allows): 5-fold OOF from the BiLSTM.
+# Costs about 5 BiLSTM trainings on the GPU.
+#   sbatch -J rq2-bilstm slurm/gpu.sbatch configs/rq2_oof_bilstm.yaml
+model: bilstm
+task: oof
+split_version: v1
+seed: 0
+text_column: text
+k_folds: 5
+oof_splits: [train, val, test]
+
+vocab_size: 30000
+min_freq: 2
+max_len: 512
+embed_dim: 128
+hidden_dim: 128
+num_layers: 1
+dropout: 0.3
+
+batch_size: 64
+lr: 1.0e-3
+grad_clip: 1.0
+max_epochs: 15
+patience: 2
+class_weighted_loss: true
+num_workers: 2

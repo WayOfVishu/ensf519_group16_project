@@ -1,0 +1,24 @@
+# Ablation (only if the core runs finish by Nov 26): Model B on the first 512
+# tokens only, against chunk averaging in configs/distilbert.yaml.
+#   sbatch -J distilbert-first slurm/gpu.sbatch configs/distilbert_first512.yaml --final
+model: distilbert
+task: train
+split_version: v1
+seed: 0
+text_column: text
+
+pretrained: distilbert-base-uncased
+max_length: 512
+stride: 0
+train_chunks: first
+chunking: first
+
+batch_size: 16
+grad_accum_steps: 1
+lr: 2.0e-5
+weight_decay: 0.01
+epochs: 3
+warmup_fraction: 0.1
+fp16: true
+class_weighted_loss: true
+num_workers: 4

@@ -1,0 +1,21 @@
+# RQ2 primary: 5-fold out-of-fold probabilities from the baseline, then cleanlab.
+# Minutes on a CPU. (owners: Vihang + Nic)
+#   python -m entrylevel.run configs/rq2_oof_baseline.yaml
+model: baseline
+task: oof
+split_version: v1
+seed: 0
+text_column: text
+k_folds: 5
+oof_splits: [train, val, test]   # which postings RQ2 scores: decide, and say so in the report
+
+tfidf:
+  ngram_range: [1, 2]
+  max_features: 50000
+  min_df: 2
+  sublinear_tf: true
+
+logreg:
+  C_grid: [1.0]                  # set to the best C from the baseline run, so folds don't re-tune
+  class_weight: balanced
+  max_iter: 2000

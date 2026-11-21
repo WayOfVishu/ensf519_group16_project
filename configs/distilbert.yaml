@@ -1,0 +1,23 @@
+# Model B: DistilBERT + linear head, 512-token chunks averaged (owner: Vihang)
+#   sbatch -J distilbert-s0 slurm/gpu.sbatch configs/distilbert.yaml --seed 0 --final
+model: distilbert
+task: train
+split_version: v1
+seed: 0
+text_column: text
+
+pretrained: distilbert-base-uncased
+max_length: 512              # tokens per chunk, including [CLS] and [SEP]
+stride: 0                    # tokens shared by consecutive chunks
+train_chunks: all            # all: every chunk carries its posting's label | first: first chunk only
+chunking: average            # how predictions combine chunks: average | first
+
+batch_size: 16
+grad_accum_steps: 1          # if 16 x 512 doesn't fit in 8 GB: batch_size 8, grad_accum_steps 2
+lr: 2.0e-5
+weight_decay: 0.01
+epochs: 3                    # proposal: 2-4
+warmup_fraction: 0.1         # linear warmup, then linear decay
+fp16: true
+class_weighted_loss: true
+num_workers: 4

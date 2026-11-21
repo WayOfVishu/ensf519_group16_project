@@ -1,0 +1,19 @@
+# Ablation (only if the core runs finish by Nov 26): the baseline on UNMASKED text.
+# The gap to configs/baseline.yaml shows how much the level words alone give away.
+#   python -m entrylevel.run configs/baseline_unmasked.yaml --final
+model: baseline
+task: train
+split_version: v1
+seed: 0
+text_column: text_unmasked
+
+tfidf:
+  ngram_range: [1, 2]
+  max_features: 50000
+  min_df: 2
+  sublinear_tf: true
+
+logreg:
+  C_grid: [0.1, 0.3, 1.0, 3.0, 10.0]
+  class_weight: balanced
+  max_iter: 2000

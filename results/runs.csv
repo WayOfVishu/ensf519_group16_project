@@ -1,0 +1,1 @@
+run_id,timestamp,model,task,config,seed,split_version,train_fraction,val_macro_f1,test_macro_f1,hand_macro_f1,wall_time_min,git_commit,notes
