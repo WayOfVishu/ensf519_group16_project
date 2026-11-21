@@ -7,7 +7,7 @@ We predict a job's seniority from its posting description alone (title removed, 
 - **RQ1:** predict 4 classes (Internship/Entry, Associate, Mid-Senior, Director+) with a TF-IDF + logistic regression baseline, Model A (BiLSTM + attention, from scratch), and Model B (DistilBERT, 512-token chunks averaged). The main metric is macro-F1 on the LinkedIn test set and on our hand-labelled set.
 - **RQ2:** run cleanlab on 5-fold out-of-fold probabilities to estimate the share of mislabelled postings, then hand-check a sample.
 
-The plan, dates, and owners are in [`../Execution Plan.md`](../Execution%20Plan.md).
+The dates and rules below come from our execution plan (Nov 17), which also has the owners and the risks.
 
 ## Setup
 
@@ -25,7 +25,7 @@ The plan, dates, and owners are in [`../Execution Plan.md`](../Execution%20Plan.
 
    ```bash
    ssh <your_IT_account_name>@talc.ucalgary.ca
-   git clone <repo URL> ensf519-entry-level && cd ensf519-entry-level
+   git clone https://github.com/WayOfVishu/ensf519_group16_project.git && cd ensf519_group16_project
    uv sync --extra cuda
    ```
 2. Still on the login node, cache DistilBERT (the batch scripts run with `HF_HUB_OFFLINE=1`) and point the raw data at `/work`:
@@ -55,7 +55,7 @@ The plan, dates, and owners are in [`../Execution Plan.md`](../Execution%20Plan.
 ## Project structure
 
 ```
-ensf519-entry-level/
+ensf519_group16_project/
 ├── 00_data_and_masking.ipynb         # Nic: download, coverage, merge, clean, mask, split, checks, T1
 ├── 01_baseline_and_leak_audit.ipynb  # Teresa: scoring, baseline, top features (F3)
 ├── 02_bilstm_attention.ipynb         # Teresa: Model A, attention plots
