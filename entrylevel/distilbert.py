@@ -21,7 +21,7 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
-from .data import NUM_CLASSES, class_weights
+from .data import CLASSES, NUM_CLASSES, class_weights
 from .evaluate import macro_f1
 from .masking import MASK_TOKEN
 
@@ -42,8 +42,8 @@ def load_tokenizer(name=PRETRAINED):
     ####################################
     # Your implementation starts here. #
     ####################################
-    # Hint: tokenizer.add_tokens([MASK_TOKEN], special_tokens=True)
-
+    tokenizer = AutoTokenizer.from_pretrained(name)
+    tokenizer.add_tokens([MASK_TOKEN], special_tokens=True)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -70,10 +70,17 @@ def chunk_encode(texts, tokenizer, max_length=512, stride=0):
     ####################################
     # Your implementation starts here. #
     ####################################
-    # Hint: tokenizer(texts, truncation=True, max_length=max_length,
-    # stride=stride, return_overflowing_tokens=True) also returns
-    # "overflow_to_sample_mapping", which is posting_index.
-
+    encoded = tokenizer(
+        list(texts),
+        truncation=True,
+        max_length=max_length,
+        stride=stride,
+        return_overflowing_tokens=True,
+    )
+    chunks = {
+        "input_ids": encoded["input_ids"],
+        "posting_index": np.asarray(encoded["overflow_to_sample_mapping"], dtype=np.int64),
+    }
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -87,7 +94,9 @@ class ChunkDataset(Dataset):
         ####################################
         # Your implementation starts here. #
         ####################################
-        pass
+        self.input_ids = input_ids
+        self.labels = np.asarray(labels, dtype=np.int64)
+        assert len(self.input_ids) == len(self.labels)
         ##################################
         # Your implementation ends here. #
         ##################################
@@ -96,7 +105,7 @@ class ChunkDataset(Dataset):
         ####################################
         # Your implementation starts here. #
         ####################################
-        pass
+        return len(self.input_ids)
         ##################################
         # Your implementation ends here. #
         ##################################
@@ -105,7 +114,7 @@ class ChunkDataset(Dataset):
         ####################################
         # Your implementation starts here. #
         ####################################
-        pass
+        return self.input_ids[idx], int(self.labels[idx])
         ##################################
         # Your implementation ends here. #
         ##################################
@@ -124,7 +133,14 @@ def collate_chunks(batch, pad_id):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    max_len = max(len(ids) for ids, _ in batch)
+    input_ids = torch.full((len(batch), max_len), pad_id, dtype=torch.long)
+    attention_mask = torch.zeros((len(batch), max_len), dtype=torch.long)
+    for row, (ids, _) in enumerate(batch):
+        input_ids[row, : len(ids)] = torch.tensor(ids, dtype=torch.long)
+        attention_mask[row, : len(ids)] = 1
+    labels = torch.tensor([label for _, label in batch], dtype=torch.long)
+    out = {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -144,7 +160,13 @@ def build_model(tokenizer, name=PRETRAINED, num_labels=NUM_CLASSES):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    model = AutoModelForSequenceClassification.from_pretrained(
+        name,
+        num_labels=num_labels,
+        id2label=dict(enumerate(CLASSES)),
+        label2id={label: i for i, label in enumerate(CLASSES)},
+    )
+    model.resize_token_embeddings(len(tokenizer))
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -167,7 +189,22 @@ def aggregate_chunks(chunk_probs, posting_index, num_postings, mode="average"):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    chunk_probs = np.asarray(chunk_probs)
+    posting_index = np.asarray(posting_index)
+    if mode == "average":
+        sums = np.zeros((num_postings, chunk_probs.shape[1]), dtype=np.float64)
+        np.add.at(sums, posting_index, chunk_probs)
+        counts = np.bincount(posting_index, minlength=num_postings)
+        if (counts == 0).any():
+            raise ValueError("every posting needs at least one chunk")
+        probs = (sums / counts[:, None]).astype(chunk_probs.dtype)
+    elif mode == "first":
+        postings, first_chunk = np.unique(posting_index, return_index=True)
+        if len(postings) != num_postings:
+            raise ValueError("every posting needs at least one chunk")
+        probs = chunk_probs[first_chunk]  # np.unique sorts, so row i is posting i
+    else:
+        raise ValueError(f"unknown chunking mode {mode!r}; expected 'average' or 'first'")
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -197,21 +234,119 @@ def fit(config, train_df, val_df, device, run_dir=None):
     ####################################
     # Your implementation starts here. #
     ####################################
-    # 1. load_tokenizer(), and chunk the training texts. With
-    #    config["train_chunks"] == "all", every chunk carries its posting's
-    #    label; with "first", train on each posting's first chunk only.
-    # 2. build_model(...).to(device); torch.optim.AdamW(lr, weight_decay);
-    #    get_linear_schedule_with_warmup with warmup_fraction of the total
-    #    number of optimizer steps.
-    # 3. Loss: nn.CrossEntropyLoss(weight=...) on model(...).logits, with
-    #    class_weights() of the training postings if config["class_weighted_loss"].
-    # 4. fp16 on CUDA: torch.autocast("cuda", dtype=torch.float16) and
-    #    torch.amp.GradScaler("cuda"). If batch 16 x 512 tokens does not fit
-    #    in 8 GB, lower batch_size and raise grad_accum_steps so that their
-    #    product stays 16.
-    # 5. After each epoch: validation macro-F1 on chunk-averaged
-    #    predict_proba(), print the epoch time, and keep the best weights.
+    use_amp = bool(config.get("fp16")) and device.type == "cuda"
+    grad_accum = max(1, int(config.get("grad_accum_steps", 1)))
+    seed = int(config.get("seed", 0))
 
+    # 1. Tokenizer and training chunks.
+    tokenizer = load_tokenizer(config["pretrained"])
+    train_labels = train_df["label_id"].to_numpy()
+    chunks = chunk_encode(train_df["text"].tolist(), tokenizer,
+                          max_length=config["max_length"], stride=config["stride"])
+    input_ids, posting_index = chunks["input_ids"], chunks["posting_index"]
+    if config.get("train_chunks", "all") == "first":
+        _, keep = np.unique(posting_index, return_index=True)
+        input_ids = [input_ids[i] for i in keep]
+        posting_index = posting_index[keep]
+    dataset = ChunkDataset(input_ids, train_labels[posting_index])
+    loader = DataLoader(
+        dataset,
+        batch_size=config["batch_size"],
+        shuffle=True,
+        collate_fn=partial(collate_chunks, pad_id=tokenizer.pad_token_id),
+        num_workers=config.get("num_workers", 0),
+        pin_memory=device.type == "cuda",
+        generator=torch.Generator().manual_seed(seed),
+    )
+    print(f"Training on {len(dataset):,} chunks from {len(train_df):,} postings "
+          f"({len(dataset) / max(len(train_df), 1):.2f} chunks per posting)", flush=True)
+
+    # 2. Model, optimizer, and a linear schedule with warmup.
+    model = build_model(tokenizer, config["pretrained"]).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=config["lr"],
+                                  weight_decay=config["weight_decay"])
+    steps_per_epoch = -(-len(loader) // grad_accum)  # ceiling division
+    total_steps = steps_per_epoch * config["epochs"]
+    scheduler = get_linear_schedule_with_warmup(
+        optimizer, int(config["warmup_fraction"] * total_steps), total_steps)
+
+    # 3. Class weights come from the training postings, not the chunks.
+    weight = None
+    if config.get("class_weighted_loss"):
+        weights = class_weights(train_labels)
+        if weights is None:
+            raise NotImplementedError("data.class_weights() returned None: finish it first")
+        weight = torch.as_tensor(weights, dtype=torch.float32, device=device)
+    loss_fn = nn.CrossEntropyLoss(weight=weight)
+
+    # 4. Mixed precision on CUDA only.
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+
+    bundle = {"model": model, "tokenizer": tokenizer, "config": dict(config)}
+    val_labels = val_df["label_id"].to_numpy()
+    val_texts = val_df["text"].tolist()
+    history, best_f1, best_epoch, best_state = [], -1.0, None, None
+    log_every = max(1, len(loader) // 20)
+
+    for epoch in range(1, config["epochs"] + 1):
+        model.train()
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        start = time.perf_counter()
+        running_loss, seen = 0.0, 0
+        optimizer.zero_grad(set_to_none=True)
+        for step, batch in enumerate(loader, start=1):
+            batch = {k: v.to(device, non_blocking=True) for k, v in batch.items()}
+            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
+                logits = model(input_ids=batch["input_ids"],
+                               attention_mask=batch["attention_mask"]).logits
+            loss = loss_fn(logits.float(), batch["labels"])  # loss in float32
+            scaler.scale(loss / grad_accum).backward()
+            running_loss += loss.item() * len(batch["labels"])
+            seen += len(batch["labels"])
+
+            if step % grad_accum == 0 or step == len(loader):
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(optimizer)
+                scaler.update()
+                scheduler.step()
+                optimizer.zero_grad(set_to_none=True)
+
+            if step % log_every == 0:
+                elapsed = time.perf_counter() - start
+                print(f"  epoch {epoch} step {step}/{len(loader)}: loss {running_loss / seen:.4f}, "
+                      f"{elapsed / 60:.1f} min elapsed, ~{elapsed / step * len(loader) / 60:.1f} min/epoch",
+                      flush=True)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        seconds = time.perf_counter() - start
+
+        # 5. Validation macro-F1 on chunk-averaged predictions.
+        val_probs = predict_proba(bundle, val_texts, config, device)
+        val_f1 = macro_f1(val_labels, val_probs.argmax(axis=1))
+        if val_f1 is None:
+            raise NotImplementedError("evaluate.macro_f1() returned None: finish it first")
+        val_f1 = float(val_f1)
+        history.append({"epoch": epoch, "train_loss": running_loss / max(seen, 1),
+                        "val_macro_f1": val_f1, "seconds": seconds})
+        print(f"Epoch {epoch}: train loss {history[-1]['train_loss']:.4f}, "
+              f"val macro-F1 {val_f1:.4f}, {seconds / 60:.1f} min", flush=True)
+
+        if val_f1 > best_f1:
+            best_f1, best_epoch = val_f1, epoch
+            best_state = {k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()}
+            if run_dir is not None:
+                # If the job hits its time limit, the best epoch so far survives here.
+                checkpoint_dir = Path(run_dir) / "checkpoint_best"
+                model.save_pretrained(checkpoint_dir)
+                tokenizer.save_pretrained(checkpoint_dir)
+                with open(checkpoint_dir / "history.json", "w", encoding="utf-8") as f:
+                    json.dump({"best_epoch": best_epoch, "history": history}, f, indent=2)
+
+    model.load_state_dict(best_state)
+    model.eval()
+    info = {"best_epoch": best_epoch, "best_val_macro_f1": best_f1, "history": history}
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -228,7 +363,29 @@ def predict_proba(bundle, texts, config, device, batch_size=64):
     ####################################
     # Your implementation starts here. #
     ####################################
+    model, tokenizer = bundle["model"], bundle["tokenizer"]
+    use_amp = bool(config.get("fp16")) and device.type == "cuda"
+    chunks = chunk_encode(texts, tokenizer, max_length=config["max_length"], stride=config["stride"])
+    input_ids = chunks["input_ids"]
+    # Batch chunks of similar length together, so that little time goes to padding.
+    order = np.argsort([len(ids) for ids in input_ids], kind="stable")
+    collate = partial(collate_chunks, pad_id=tokenizer.pad_token_id)
+    chunk_probs = np.zeros((len(input_ids), model.config.num_labels), dtype=np.float32)
 
+    was_training = model.training
+    model.eval()
+    with torch.inference_mode():
+        for start in range(0, len(order), batch_size):
+            idx = order[start : start + batch_size]
+            batch = collate([(input_ids[i], 0) for i in idx])
+            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
+                logits = model(input_ids=batch["input_ids"].to(device),
+                               attention_mask=batch["attention_mask"].to(device)).logits
+            chunk_probs[idx] = torch.softmax(logits.float(), dim=-1).cpu().numpy()
+    model.train(was_training)
+
+    probs = aggregate_chunks(chunk_probs, chunks["posting_index"], len(texts),
+                             mode=config.get("chunking", "average"))
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -251,7 +408,30 @@ def embed_cls(texts, config, device, batch_size=64):
     ####################################
     # Your implementation starts here. #
     ####################################
+    # A frozen model has never seen [LEVEL], so the masked spans become the
+    # tokenizer's own [MASK] token, which the pretrained encoder does know.
+    tokenizer = AutoTokenizer.from_pretrained(config["pretrained"])
+    texts = [text.replace(MASK_TOKEN, tokenizer.mask_token) for text in texts]
+    encoder = AutoModel.from_pretrained(config["pretrained"]).to(device).eval()
+    use_amp = bool(config.get("fp16")) and device.type == "cuda"
 
+    chunks = chunk_encode(texts, tokenizer, max_length=config["max_length"], stride=config["stride"])
+    input_ids = chunks["input_ids"]
+    order = np.argsort([len(ids) for ids in input_ids], kind="stable")
+    collate = partial(collate_chunks, pad_id=tokenizer.pad_token_id)
+    chunk_features = np.zeros((len(input_ids), encoder.config.hidden_size), dtype=np.float32)
+
+    with torch.inference_mode():
+        for start in range(0, len(order), batch_size):
+            idx = order[start : start + batch_size]
+            batch = collate([(input_ids[i], 0) for i in idx])
+            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
+                hidden = encoder(input_ids=batch["input_ids"].to(device),
+                                 attention_mask=batch["attention_mask"].to(device)).last_hidden_state
+            chunk_features[idx] = hidden[:, 0].float().cpu().numpy()
+
+    features = aggregate_chunks(chunk_features, chunks["posting_index"], len(texts),
+                                mode=config.get("chunking", "average")).astype(np.float32)
     ##################################
     # Your implementation ends here. #
     ##################################
