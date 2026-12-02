@@ -16,7 +16,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-from .data import CLASSES
+from .data import CLASSES, NUM_CLASSES
 from .evaluate import macro_f1
 
 # TfidfVectorizer lowercases before it tokenizes, so the mask token arrives as
@@ -41,7 +41,19 @@ def build_baseline(config, C):
     ####################################
     # TfidfVectorizer(token_pattern=TOKEN_PATTERN, ...) and
     # LogisticRegression(C=C, class_weight=..., max_iter=...).
+    tfidf_params = dict(config.get("tfidf", {}))
+    if isinstance(tfidf_params.get("ngram_range"), list):
+        tfidf_params["ngram_range"] = tuple(tfidf_params["ngram_range"])
 
+    logreg_params = dict(config.get("logreg", {}))
+    logreg_params["C"] = C
+
+    pipeline = Pipeline(
+        steps=[
+            ("tfidf", TfidfVectorizer(token_pattern=TOKEN_PATTERN, **tfidf_params)),
+            ("logreg", LogisticRegression(**logreg_params)),
+        ]
+    )
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -64,7 +76,38 @@ def fit(config, train_df, val_df, device=None, run_dir=None):
     ####################################
     # Your implementation starts here. #
     ####################################
+    c_grid = config["logreg"]["C_grid"]
+    
+    # Build a clean copy of config without C_grid so LogisticRegression(**logreg_params) won't fail
+    clean_config = {
+        **config,
+        "logreg": {k: v for k, v in config["logreg"].items() if k != "C_grid"},
+    }
 
+    best_score = -1.0
+    best_c = None
+    best_model = None
+    val_macro_f1_by_c = {}
+
+    for c in c_grid:
+        c_val = float(c)
+        candidate = build_baseline(clean_config, C=c_val)
+        candidate.fit(train_df["text"], train_df["label_id"])
+
+        val_preds = candidate.predict(val_df["text"])
+        score = float(macro_f1(val_df["label_id"], val_preds))
+        val_macro_f1_by_c[c_val] = score
+
+        if score > best_score:
+            best_score = score
+            best_c = c_val
+            best_model = candidate
+
+    model = best_model
+    info = {
+        "best_C": best_c,
+        "val_macro_f1_by_C": val_macro_f1_by_c,
+    }
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -77,7 +120,16 @@ def predict_proba(model, texts, config=None, device=None):
     ####################################
     # Your implementation starts here. #
     ####################################
+    texts_list = list(texts)
+    if len(texts_list) == 0:
+        return np.empty((0, NUM_CLASSES), dtype=float)
 
+    raw_probs = np.asarray(model.predict_proba(texts_list), dtype=float)
+    probs = np.zeros((len(texts_list), NUM_CLASSES), dtype=float)
+
+    # Align columns to 0..NUM_CLASSES-1 in case any class was absent during fit()
+    for col_idx, class_id in enumerate(model.classes_):
+        probs[:, int(class_id)] = raw_probs[:, col_idx]
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -97,7 +149,30 @@ def top_features(model, k=30):
     ####################################
     # model.named_steps["tfidf"].get_feature_names_out() and
     # model.named_steps["logreg"].coef_, shape (NUM_CLASSES, n_features)
+    tfidf = model.named_steps["tfidf"]
+    logreg = model.named_steps["logreg"]
 
+    feature_names = tfidf.get_feature_names_out()
+    coefs = np.asarray(logreg.coef_, dtype=float)
+
+    # Map each class_id in logreg.classes_ to its row index in coefs
+    class_id_to_row = {int(cid): idx for idx, cid in enumerate(logreg.classes_)}
+
+    features = {}
+    for class_id, class_name in enumerate(CLASSES):
+        if class_id not in class_id_to_row:
+            features[str(class_name)] = []
+            continue
+
+        row_weights = coefs[class_id_to_row[class_id]]
+        # Keep strictly positive weights and sort descending
+        pos_indices = np.where(row_weights > 0)[0]
+        top_indices = pos_indices[np.argsort(row_weights[pos_indices])[::-1][:k]]
+
+        features[str(class_name)] = [
+            (str(feature_names[idx]), float(row_weights[idx]))
+            for idx in top_indices
+        ]
     ##################################
     # Your implementation ends here. #
     ##################################
