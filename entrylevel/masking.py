@@ -21,17 +21,21 @@ LEVEL_TERMS = [
     "Sr.",
     "Jr.",
     "new grad",
+    "mid-senior",
 ]
 
 # Change log: term, who, date, evidence (e.g. "top-30 Mid-Senior feature in the leak audit")
-# -
+# - "new grad": also matches "new graduate(s)" (pattern change, no new term), Nic,
+#   2026-12-03, mask review: "New Graduate Program" passed the mask unchanged.
+# - "mid-senior": WayOfVishu, 2026-12-03, mask review: "Mid-Senior level" (the
+#   posted label's own name) was masked as "Mid-[LEVEL] level", leaving "Mid-" as a
+#   cue for the Mid-Senior class. Split version bumped to v2.
 
 # Candidates to review during the leak audit (notebook 01, section 3). These are
 # NOT masked unless moved into LEVEL_TERMS. Some carry real signal from the
 # requirements (e.g. "lead a team of five"), which is what the models should
 # learn, so only mask a term when it names the level itself.
 CANDIDATE_TERMS = [
-    "mid-senior",
     "mid level",
     "executive",
     "vp",
@@ -73,7 +77,8 @@ def build_pattern(terms=LEVEL_TERMS):
         "entry level": r"entry[\s–—-]*level",
         "intern": r"intern(?:ships?|s)?",
         "director": r"directors?",
-		"new grad": r"new[\s–—-]+grad(?:uate)?s?",
+        "new grad": r"new[\s–—-]+grad(?:uate)?s?",
+        "mid-senior": r"mid[\s–—-]*senior",
         "sr.": r"sr\.?",
         "jr.": r"jr\.?",
     }

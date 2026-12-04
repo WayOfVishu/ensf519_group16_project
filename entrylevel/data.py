@@ -32,7 +32,7 @@ NUM_CLASSES = len(CLASSES)
 SPLITS = ("train", "val", "test")
 # Bump to "v2" (and update every config, and tell the group) if the masking
 # list or the cleaning changes after the leak audit. Cut-off: Fri Nov 20.
-SPLIT_VERSION = "v1"
+SPLIT_VERSION = "v2"
 # The columns of every split file
 SPLIT_COLUMNS = ["job_id", "text", "text_unmasked", "label", "label_id", "desc_hash"]
 

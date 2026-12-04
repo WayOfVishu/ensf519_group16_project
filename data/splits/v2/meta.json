@@ -1,0 +1,62 @@
+{
+  "seed": 0,
+  "min_tokens": 50,
+  "n_postings_raw": 123849,
+  "n_labelled": 94440,
+  "n_after_cleaning": 93698,
+  "language_detector": "langdetect==1.0.9",
+  "language_filter": "en",
+  "n_after_language_filter": 93561,
+  "token_percentiles": {
+    "DistilBERT tokens": {
+      "50th": 667.0,
+      "90th": 1227.0,
+      "99th": 1898.0
+    },
+    "words": {
+      "50th": 498.0,
+      "90th": 931.0,
+      "99th": 1448.0
+    }
+  },
+  "share_over_512_tokens": 0.6793,
+  "version": "v2",
+  "classes": [
+    "Internship/Entry",
+    "Associate",
+    "Mid-Senior",
+    "Director+"
+  ],
+  "mask_token": "[LEVEL]",
+  "level_terms": [
+    "entry level",
+    "senior",
+    "junior",
+    "intern",
+    "director",
+    "Sr.",
+    "Jr.",
+    "new grad",
+    "mid-senior"
+  ],
+  "counts": {
+    "train": {
+      "Internship/Entry": 30284,
+      "Associate": 7810,
+      "Mid-Senior": 32799,
+      "Director+": 3955
+    },
+    "val": {
+      "Internship/Entry": 3786,
+      "Associate": 976,
+      "Mid-Senior": 4100,
+      "Director+": 495
+    },
+    "test": {
+      "Internship/Entry": 3786,
+      "Associate": 976,
+      "Mid-Senior": 4100,
+      "Director+": 494
+    }
+  }
+}

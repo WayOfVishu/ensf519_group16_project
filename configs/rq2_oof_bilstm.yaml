@@ -3,7 +3,7 @@
 #   sbatch -J rq2-bilstm slurm/gpu.sbatch configs/rq2_oof_bilstm.yaml
 model: bilstm
 task: oof
-split_version: v1
+split_version: v2
 seed: 0
 text_column: text
 k_folds: 5

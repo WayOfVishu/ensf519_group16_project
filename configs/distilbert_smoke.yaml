@@ -4,7 +4,7 @@
 #   sbatch slurm/smoke_distilbert.sbatch
 model: distilbert
 task: train
-split_version: v1
+split_version: v2
 seed: 0
 text_column: text
 train_fraction: 0.1

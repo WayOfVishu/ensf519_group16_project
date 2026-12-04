@@ -26,6 +26,7 @@ from .evaluate import macro_f1
 from .masking import MASK_TOKEN
 
 PRETRAINED = "distilbert-base-uncased"
+_ENCODE_BATCH = 1000  # postings per tokenizer call in chunk_encode()
 
 
 def load_tokenizer(name=PRETRAINED):
@@ -62,7 +63,7 @@ def chunk_encode(texts, tokenizer, max_length=512, stride=0):
         stride: number of tokens shared by consecutive chunks of a posting
     outputs:
         chunks: dict with
-            "input_ids": list with one list of int per chunk,
+            "input_ids": list with one 1-D np.int32 array of token ids per chunk,
             "posting_index": np.ndarray of int, shape (num_chunks,), the
                              position in texts of the posting each chunk came from
     """
@@ -70,16 +71,25 @@ def chunk_encode(texts, tokenizer, max_length=512, stride=0):
     ####################################
     # Your implementation starts here. #
     ####################################
-    encoded = tokenizer(
-        list(texts),
-        truncation=True,
-        max_length=max_length,
-        stride=stride,
-        return_overflowing_tokens=True,
-    )
+    # Each chunk is kept as a small int32 array, not a list of Python ints: the
+    # full training split is ~170k chunks, which as Python ints is over 2 GB, and
+    # DataLoader workers slowly copy those pages (refcounts) until the job runs
+    # out of memory. Tokenizing in batches also caps the peak while encoding.
+    texts = list(texts)
+    input_ids, posting_index = [], []
+    for start in range(0, len(texts), _ENCODE_BATCH):
+        encoded = tokenizer(
+            texts[start : start + _ENCODE_BATCH],
+            truncation=True,
+            max_length=max_length,
+            stride=stride,
+            return_overflowing_tokens=True,
+        )
+        input_ids.extend(np.asarray(ids, dtype=np.int32) for ids in encoded["input_ids"])
+        posting_index.extend(start + i for i in encoded["overflow_to_sample_mapping"])
     chunks = {
-        "input_ids": encoded["input_ids"],
-        "posting_index": np.asarray(encoded["overflow_to_sample_mapping"], dtype=np.int64),
+        "input_ids": input_ids,
+        "posting_index": np.asarray(posting_index, dtype=np.int64),
     }
     ##################################
     # Your implementation ends here. #
@@ -137,7 +147,7 @@ def collate_chunks(batch, pad_id):
     input_ids = torch.full((len(batch), max_len), pad_id, dtype=torch.long)
     attention_mask = torch.zeros((len(batch), max_len), dtype=torch.long)
     for row, (ids, _) in enumerate(batch):
-        input_ids[row, : len(ids)] = torch.tensor(ids, dtype=torch.long)
+        input_ids[row, : len(ids)] = torch.as_tensor(ids, dtype=torch.long)
         attention_mask[row, : len(ids)] = 1
     labels = torch.tensor([label for _, label in batch], dtype=torch.long)
     out = {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
@@ -166,7 +176,15 @@ def build_model(tokenizer, name=PRETRAINED, num_labels=NUM_CLASSES):
         id2label=dict(enumerate(CLASSES)),
         label2id={label: i for i, label in enumerate(CLASSES)},
     )
-    model.resize_token_embeddings(len(tokenizer))
+    # New rows ([LEVEL]) start at the mean of the pretrained embeddings. This is
+    # what transformers' default mean_resizing does (its added noise is scaled
+    # by 1e-9), but without its Cholesky check, which fails on torch builds
+    # without LAPACK (e.g. AMD's ROCm wheels for Windows).
+    old_num_tokens = model.get_input_embeddings().num_embeddings
+    model.resize_token_embeddings(len(tokenizer), mean_resizing=False)
+    with torch.no_grad():
+        weight = model.get_input_embeddings().weight
+        weight[old_num_tokens:] = weight[:old_num_tokens].mean(dim=0)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -322,16 +340,21 @@ def fit(config, train_df, val_df, device, run_dir=None):
             torch.cuda.synchronize()
         seconds = time.perf_counter() - start
 
-        # 5. Validation macro-F1 on chunk-averaged predictions.
+        # 5. Validation macro-F1 on chunk-averaged predictions. Its time is
+        # logged apart: it covers the full val split whatever train_fraction is,
+        # so the smoke run's projection must not scale it.
+        val_start = time.perf_counter()
         val_probs = predict_proba(bundle, val_texts, config, device)
+        val_seconds = time.perf_counter() - val_start
         val_f1 = macro_f1(val_labels, val_probs.argmax(axis=1))
         if val_f1 is None:
             raise NotImplementedError("evaluate.macro_f1() returned None: finish it first")
         val_f1 = float(val_f1)
         history.append({"epoch": epoch, "train_loss": running_loss / max(seen, 1),
-                        "val_macro_f1": val_f1, "seconds": seconds})
+                        "val_macro_f1": val_f1, "seconds": seconds, "val_seconds": val_seconds})
         print(f"Epoch {epoch}: train loss {history[-1]['train_loss']:.4f}, "
-              f"val macro-F1 {val_f1:.4f}, {seconds / 60:.1f} min", flush=True)
+              f"val macro-F1 {val_f1:.4f}, train {seconds / 60:.1f} min, "
+              f"val {val_seconds / 60:.1f} min", flush=True)
 
         if val_f1 > best_f1:
             best_f1, best_epoch = val_f1, epoch

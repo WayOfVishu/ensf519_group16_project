@@ -2,7 +2,7 @@
 #   sbatch -J distilbert-s0 slurm/gpu.sbatch configs/distilbert.yaml --seed 0 --final
 model: distilbert
 task: train
-split_version: v1
+split_version: v2
 seed: 0
 text_column: text
 
