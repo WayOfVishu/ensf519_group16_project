@@ -9,9 +9,41 @@ import numpy as np
 import pandas as pd
 from cleanlab.filter import find_label_issues
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from .data import CLASSES, NUM_CLASSES
+
+# cleanlab's filter_by setting for find_issues(): record it in the report.
+FILTER_BY = "prune_by_noise_rate"
+
+
+def _grouped_folds(labels, groups, k, seed):
+    """(train_idx, held_out_idx) pairs: stratified by label, grouped by desc_hash."""
+    folds = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=seed)
+    return list(folds.split(np.zeros(len(labels)), labels, groups))
+
+
+def _check_all_scored(oof_probs):
+    missing = np.isnan(oof_probs).any(axis=1)
+    if missing.any():
+        raise RuntimeError(f"{missing.sum()} postings were never scored by any fold")
+
+
+def _equal_quota(pool_sizes, total, rng):
+    """Split total as equally as possible across classes, capped by each class's pool size."""
+    quota = np.zeros(len(pool_sizes), dtype=int)
+    remaining = total
+    while remaining > 0:
+        open_classes = np.flatnonzero(quota < pool_sizes)
+        if open_classes.size == 0:
+            raise ValueError(f"only {int(np.sum(pool_sizes))} postings to sample from, but {total} requested")
+        if remaining < open_classes.size:
+            open_classes = rng.permutation(open_classes)[:remaining]
+        quota[open_classes] += 1
+        remaining -= open_classes.size
+    return quota
 
 
 def out_of_fold_probs(model_module, config, df, k=5, seed=0, device=None, inner_val_fraction=0.1):
@@ -38,7 +70,24 @@ def out_of_fold_probs(model_module, config, df, k=5, seed=0, device=None, inner_
     # with y=df["label_id"] and groups=df["desc_hash"]. Split each fold's
     # training part again, also grouped, into the fit and val parts. Start
     # from np.full(..., np.nan) so that a row that is never scored shows up.
+    df = df.reset_index(drop=True)
+    labels = df["label_id"].to_numpy()
+    groups = df["desc_hash"].to_numpy()
+    texts = df["text"].to_numpy()
+    oof_probs = np.full((len(df), NUM_CLASSES), np.nan)
+    for fold, (train_idx, held_out_idx) in enumerate(_grouped_folds(labels, groups, k, seed)):
+        # Hold out a grouped val part of this fold's training part for fit()'s C choice or early
+        # stopping. A plain grouped shuffle, not stratified: StratifiedGroupKFold with 10 splits
+        # takes ~1 min per fold on 75k postings, and ~7.5k val postings keep the class mix anyway.
+        inner = GroupShuffleSplit(n_splits=1, test_size=inner_val_fraction, random_state=seed + 1 + fold)
+        fit_pos, val_pos = next(inner.split(train_idx, groups=groups[train_idx]))
+        fit_df = df.iloc[train_idx[fit_pos]].reset_index(drop=True)
+        val_df = df.iloc[train_idx[val_pos]].reset_index(drop=True)
+        model, _ = model_module.fit(config, fit_df, val_df, device=device, run_dir=None)
+        oof_probs[held_out_idx] = model_module.predict_proba(model, texts[held_out_idx].tolist(), config, device)
+        print(f"  fold {fold + 1}/{k}: fit {len(fit_df):,}, val {len(val_df):,}, scored {len(held_out_idx):,}")
 
+    _check_all_scored(oof_probs)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -63,7 +112,19 @@ def out_of_fold_probs_features(features, labels, groups, k=5, seed=0, C=1.0):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    labels = np.asarray(labels)
+    oof_probs = np.full((len(labels), NUM_CLASSES), np.nan)
+    for train_idx, held_out_idx in _grouped_folds(labels, np.asarray(groups), k, seed):
+        # Scaling keeps lbfgs converging on raw 768-d embeddings; balanced weights match the baseline.
+        model = make_pipeline(StandardScaler(),
+                              LogisticRegression(C=C, class_weight="balanced", max_iter=2000))
+        model.fit(features[train_idx], labels[train_idx])
+        probs = model.predict_proba(features[held_out_idx])
+        oof_probs[np.ix_(held_out_idx, model.classes_.astype(int))] = probs
+        # A class absent from a fold's training part gets probability 0, not NaN.
+        missing = np.setdiff1d(np.arange(NUM_CLASSES), model.classes_.astype(int))
+        oof_probs[np.ix_(held_out_idx, missing)] = 0.0
+    _check_all_scored(oof_probs)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -83,7 +144,12 @@ def find_issues(labels, oof_probs):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    # n_jobs=1: cleanlab's multiprocessing can hang in Windows notebooks, and one core is fast enough here.
+    issues = np.asarray(
+        find_label_issues(labels=np.asarray(labels), pred_probs=np.asarray(oof_probs),
+                          filter_by=FILTER_BY, n_jobs=1),
+        dtype=bool,
+    )
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -102,7 +168,15 @@ def issue_table(df, oof_probs, issues):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    labels = df["label_id"].to_numpy()
+    classes = np.asarray(CLASSES)
+    table = pd.DataFrame({
+        "job_id": df["job_id"].to_numpy(),
+        "posted_label": classes[labels],
+        "predicted_label": classes[oof_probs.argmax(axis=1)],
+        "self_confidence": oof_probs[np.arange(len(labels)), labels],
+        "flagged": np.asarray(issues, dtype=bool),
+    })
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -126,7 +200,21 @@ def flagged_share_by_label(df, oof_probs, issues):
     # Your implementation starts here. #
     ####################################
     # CLASSES is ordered from junior to senior, so "higher" is a larger label id.
-
+    labels = df["label_id"].to_numpy()
+    issues = np.asarray(issues, dtype=bool)
+    read_higher = issues & (oof_probs.argmax(axis=1) > labels)
+    rows = []
+    for class_id in range(NUM_CLASSES):
+        posted = labels == class_id
+        n = int(posted.sum())
+        flagged = int((issues & posted).sum())
+        rows.append({
+            "n": n,
+            "flagged": flagged,
+            "flagged_share": flagged / n if n else np.nan,
+            "flagged_read_higher_share": int((read_higher & posted).sum()) / n if n else np.nan,
+        })
+    table = pd.DataFrame(rows, index=pd.Index(CLASSES, name="posted_label"))
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -144,7 +232,16 @@ def flag_overlap(issues_a, issues_b):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    a = np.asarray(issues_a, dtype=bool)
+    b = np.asarray(issues_b, dtype=bool)
+    n_a, n_b, n_both, n_union = int(a.sum()), int(b.sum()), int((a & b).sum()), int((a | b).sum())
+    overlap = {
+        "n_a": n_a,
+        "n_b": n_b,
+        "n_both": n_both,
+        "jaccard": n_both / n_union if n_union else float("nan"),
+        "share_of_a_in_b": n_both / n_a if n_a else float("nan"),
+    }
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -171,7 +268,38 @@ def sample_hand_check(df, oof_probs, issues, n_flagged=50, n_control=20, seed=0)
     ####################################
     # Your implementation starts here. #
     ####################################
+    # Equal split across posted labels, for flags AND controls: proportional would give Director+
+    # only a couple of flags, and equal controls stop the class mix from hinting which rows are flagged.
+    df = df.reset_index(drop=True)
+    rng = np.random.default_rng(seed)
+    labels = df["label_id"].to_numpy()
+    issues = np.asarray(issues, dtype=bool)
 
+    def draw(pool_mask, total):
+        pools = [np.flatnonzero(pool_mask & (labels == c)) for c in range(NUM_CLASSES)]
+        quota = _equal_quota(np.array([len(pool) for pool in pools]), total, rng)
+        return np.concatenate([rng.choice(pool, size=q, replace=False) for pool, q in zip(pools, quota)])
+
+    picked = np.concatenate([draw(issues, n_flagged), draw(~issues, n_control)])
+    picked = rng.permutation(picked)
+    check_ids = np.arange(1, len(picked) + 1)
+    classes = np.asarray(CLASSES)
+
+    sheet = pd.DataFrame({
+        "check_id": check_ids,
+        "job_id": df["job_id"].to_numpy()[picked],
+        "posted_label": classes[labels[picked]],
+        "text": df["text"].to_numpy()[picked],
+        "judgement": "",
+        "better_label": "",
+        "notes": "",
+    })
+    key = pd.DataFrame({
+        "check_id": check_ids,
+        "job_id": sheet["job_id"],
+        "flagged": issues[picked],
+        "predicted_label": classes[oof_probs[picked].argmax(axis=1)],
+    })
     ##################################
     # Your implementation ends here. #
     ##################################
