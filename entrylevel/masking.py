@@ -73,7 +73,7 @@ def build_pattern(terms=LEVEL_TERMS):
         "entry level": r"entry[\s–—-]*level",
         "intern": r"intern(?:ships?|s)?",
         "director": r"directors?",
-        "new grad": r"new[\s–—-]+grads?",
+		"new grad": r"new[\s–—-]+grad(?:uate)?s?",
         "sr.": r"sr\.?",
         "jr.": r"jr\.?",
     }
