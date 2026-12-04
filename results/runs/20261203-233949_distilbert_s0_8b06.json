@@ -1,0 +1,145 @@
+{
+  "row": {
+    "run_id": "20261203-233949_distilbert_s0_8b06",
+    "timestamp": "2026-12-03T23:39:49",
+    "model": "distilbert",
+    "task": "train",
+    "config": "configs/distilbert.yaml",
+    "seed": 0,
+    "split_version": "v2",
+    "train_fraction": 1.0,
+    "val_macro_f1": 0.7139399095871333,
+    "test_macro_f1": 0.7192992994242298,
+    "hand_macro_f1": null,
+    "wall_time_min": 97.04427031028317,
+    "git_commit": "16c72ca",
+    "notes": ""
+  },
+  "config": {
+    "model": "distilbert",
+    "task": "train",
+    "split_version": "v2",
+    "seed": 0,
+    "text_column": "text",
+    "pretrained": "distilbert-base-uncased",
+    "max_length": 512,
+    "stride": 0,
+    "train_chunks": "all",
+    "chunking": "average",
+    "batch_size": 16,
+    "grad_accum_steps": 1,
+    "lr": 2e-05,
+    "weight_decay": 0.01,
+    "epochs": 3,
+    "warmup_fraction": 0.1,
+    "fp16": true,
+    "class_weighted_loss": true,
+    "num_workers": 4,
+    "config_path": "configs/distilbert.yaml",
+    "train_fraction": 1.0
+  },
+  "final": true,
+  "scores": {
+    "val": {
+      "macro_f1": 0.7139399095871333,
+      "accuracy": 0.7646681628727157,
+      "per_class_f1": {
+        "Internship/Entry": 0.8267929634641408,
+        "Associate": 0.5792207792207792,
+        "Mid-Senior": 0.7722027094831911,
+        "Director+": 0.6775431861804223
+      },
+      "confusion": [
+        [
+          3055,
+          221,
+          473,
+          37
+        ],
+        [
+          92,
+          669,
+          207,
+          8
+        ],
+        [
+          443,
+          430,
+          3078,
+          149
+        ],
+        [
+          14,
+          14,
+          114,
+          353
+        ]
+      ],
+      "n": 9357
+    },
+    "test": {
+      "macro_f1": 0.7192992994242298,
+      "accuracy": 0.7711628901239846,
+      "per_class_f1": {
+        "Internship/Entry": 0.8279483037156704,
+        "Associate": 0.5743273048081164,
+        "Mid-Senior": 0.7852019630049075,
+        "Director+": 0.6897196261682244
+      },
+      "confusion": [
+        [
+          3075,
+          247,
+          430,
+          34
+        ],
+        [
+          115,
+          651,
+          198,
+          12
+        ],
+        [
+          435,
+          384,
+          3120,
+          161
+        ],
+        [
+          17,
+          9,
+          99,
+          369
+        ]
+      ],
+      "n": 9356
+    }
+  },
+  "info": {
+    "best_epoch": 3,
+    "best_val_macro_f1": 0.7139399095871333,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 1.0041008799158464,
+        "val_macro_f1": 0.68568277683334,
+        "seconds": 1783.3080826080404,
+        "val_seconds": 59.388759481022134
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.7265914601235254,
+        "val_macro_f1": 0.7027728506324888,
+        "seconds": 1784.2277028679382,
+        "val_seconds": 59.18824389704969
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.557143959061384,
+        "val_macro_f1": 0.7139399095871333,
+        "seconds": 1784.3881295960164,
+        "val_seconds": 58.74547276797239
+      }
+    ]
+  }
+}

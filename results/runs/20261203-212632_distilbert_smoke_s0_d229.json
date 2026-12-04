@@ -1,0 +1,94 @@
+{
+  "row": {
+    "run_id": "20261203-212632_distilbert_smoke_s0_d229",
+    "timestamp": "2026-12-03T21:26:32",
+    "model": "distilbert",
+    "task": "train",
+    "config": "configs/distilbert_smoke.yaml",
+    "seed": 0,
+    "split_version": "v2",
+    "train_fraction": 0.1,
+    "val_macro_f1": 0.5166273314520935,
+    "test_macro_f1": null,
+    "hand_macro_f1": null,
+    "wall_time_min": 6.037360207350381,
+    "git_commit": "16c72ca",
+    "notes": "smoke: 1 epoch on 10%"
+  },
+  "config": {
+    "model": "distilbert",
+    "task": "train",
+    "split_version": "v2",
+    "seed": 0,
+    "text_column": "text",
+    "train_fraction": 0.1,
+    "pretrained": "distilbert-base-uncased",
+    "max_length": 512,
+    "stride": 0,
+    "train_chunks": "all",
+    "chunking": "average",
+    "batch_size": 16,
+    "grad_accum_steps": 1,
+    "lr": 2e-05,
+    "weight_decay": 0.01,
+    "epochs": 1,
+    "warmup_fraction": 0.1,
+    "fp16": true,
+    "class_weighted_loss": true,
+    "num_workers": 4,
+    "config_path": "configs/distilbert_smoke.yaml"
+  },
+  "final": false,
+  "scores": {
+    "val": {
+      "macro_f1": 0.5166273314520935,
+      "accuracy": 0.5864058993267073,
+      "per_class_f1": {
+        "Internship/Entry": 0.6664008506113769,
+        "Associate": 0.29383044829116733,
+        "Mid-Senior": 0.6062780269058295,
+        "Director+": 0.5
+      },
+      "confusion": [
+        [
+          2507,
+          397,
+          829,
+          53
+        ],
+        [
+          266,
+          331,
+          351,
+          28
+        ],
+        [
+          934,
+          527,
+          2366,
+          273
+        ],
+        [
+          31,
+          22,
+          159,
+          283
+        ]
+      ],
+      "n": 9357
+    }
+  },
+  "info": {
+    "best_epoch": 1,
+    "best_val_macro_f1": 0.5166273314520935,
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 1.2225919207088978,
+        "val_macro_f1": 0.5166273314520935,
+        "seconds": 177.71366749494337,
+        "val_seconds": 59.45855309604667
+      }
+    ]
+  }
+}
