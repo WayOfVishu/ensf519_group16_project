@@ -48,17 +48,19 @@ def load_postings(raw_dir=None):
         postings: DataFrame with at least the columns job_id, title,
                   description, and formatted_experience_level, one row per posting
     """
-    raw_dir = Path(raw_dir or RAW_DIR)
-    postings = None
+    raw_dir = Path(RAW_DIR if raw_dir is None else raw_dir)
     ####################################
     # Your implementation starts here. #
     ####################################
     # Reading only the columns you need (usecols=...) keeps memory down.
-
+    return pd.read_csv(
+        raw_dir / "linkedin" / "postings.csv",
+        usecols=["job_id", "title", "description", "formatted_experience_level"],
+	)
     ##################################
     # Your implementation ends here. #
     ##################################
-    return postings
+    # return postings
 
 
 def label_coverage(postings):
@@ -69,11 +71,14 @@ def label_coverage(postings):
                   with the columns "count" and "share" (fraction of all
                   postings), sorted by count
     """
-    coverage = None
+    
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    levels = postings["formatted_experience_level"].astype("string")
+    counts = levels.fillna("<missing>").value_counts()
+    coverage = counts.rename("count").to_frame()
+    coverage["share"] = coverage["count"] / len(postings)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -88,11 +93,15 @@ def merge_labels(postings):
                   or not in LABEL_MAP, plus the columns "label" (a name from
                   CLASSES) and "label_id" (its index in CLASSES, int)
     """
-    labelled = None
     ####################################
     # Your implementation starts here. #
     ####################################
+    labels = postings["formatted_experience_level"].map(LABEL_MAP)
+    keep = labels.notna()
 
+    labelled = postings.loc[keep].copy()
+    labelled["label"] = labels.loc[keep]
+    labelled["label_id"] = labelled["label"].map(CLASS_TO_ID).astype(int)
     ##################################
     # Your implementation ends here. #
     ##################################
@@ -112,15 +121,21 @@ def class_weights(label_ids, num_classes=NUM_CLASSES):
     outputs:
         weights: np.ndarray of shape (num_classes,), float32
     """
-    weights = None
     ####################################
     # Your implementation starts here. #
     ####################################
+    label_ids = np.asarray(label_ids, dtype=np.int64)
+    if np.any((label_ids < 0) | (label_ids >= num_classes)):
+        raise ValueError("Label IDs must be between 0 and num_classes - 1.")
 
+    counts = np.bincount(label_ids, minlength=num_classes)
+    if np.any(counts == 0):
+        raise ValueError("Every class must have at least one example.")
+
+    return (label_ids.size / (num_classes * counts)).astype(np.float32)
     ##################################
     # Your implementation ends here. #
     ##################################
-    return weights
 
 
 def clean_text(text):
@@ -133,15 +148,18 @@ def clean_text(text):
         cleaned: str with single spaces and no leading or trailing whitespace
                  ("" for a missing description)
     """
-    cleaned = None
     ####################################
     # Your implementation starts here. #
     ####################################
+    if pd.isna(text):
+        return ""
 
+    decoded = html.unescape(text)
+    without_tags = re.sub(r"</?[A-Za-z][^>]*>", " ", decoded)
+    return " ".join(without_tags.split())
     ##################################
     # Your implementation ends here. #
     ##################################
-    return cleaned
 
 
 def clean_postings(labelled, min_tokens):
@@ -157,15 +175,18 @@ def clean_postings(labelled, min_tokens):
                  cleaned description), label, and label_id. The title is not
                  kept, because it gives the answer away.
     """
-    cleaned = None
     ####################################
     # Your implementation starts here. #
     ####################################
+    cleaned = labelled[["job_id", "label", "label_id"]].copy()
+    cleaned["text_unmasked"] = labelled["description"].map(clean_text)
 
+    word_counts = cleaned["text_unmasked"].str.split().str.len()
+    columns = ["job_id", "text_unmasked", "label", "label_id"]
+    return cleaned.loc[word_counts >= min_tokens, columns].copy()
     ##################################
     # Your implementation ends here. #
     ##################################
-    return cleaned
 
 
 def description_hash(text):
@@ -178,15 +199,15 @@ def description_hash(text):
     outputs:
         digest: hex string, e.g. from hashlib.sha1(...).hexdigest()
     """
-    digest = None
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    words = re.findall(r"[^\W_]+", text.casefold())
+    normalized = " ".join(words)
+    return hashlib.sha1(normalized.encode("utf-8")).hexdigest()
     ##################################
     # Your implementation ends here. #
     ##################################
-    return digest
 
 
 def make_splits(cleaned, seed=0):
@@ -201,7 +222,6 @@ def make_splits(cleaned, seed=0):
     outputs:
         split: pd.Series aligned with cleaned.index, with values "train", "val", or "test"
     """
-    split = None
     ####################################
     # Your implementation starts here. #
     ####################################
@@ -209,11 +229,23 @@ def make_splits(cleaned, seed=0):
     # shuffle=True, random_state=seed) gives 10 folds of about 10% each that
     # respect the groups. Use one fold as test, another as val, and the rest
     # as train.
+    from sklearn.model_selection import StratifiedGroupKFold
 
+    splitter = StratifiedGroupKFold(
+        n_splits=10, shuffle=True, random_state=seed
+    )
+    folds = splitter.split(
+        cleaned, y=cleaned["label_id"], groups=cleaned["desc_hash"]
+    )
+
+    split = pd.Series("train", index=cleaned.index)
+    for name, (_, position) in zip(("test", "val"), folds):
+        split.iloc[position] = name
+
+    return split
     ##################################
     # Your implementation ends here. #
     ##################################
-    return split
 
 
 def load_app_postings(path):

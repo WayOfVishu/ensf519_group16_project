@@ -56,7 +56,6 @@ def build_pattern(terms=LEVEL_TERMS):
     outputs:
         pattern: a compiled re.Pattern
     """
-    pattern = None
     ####################################
     # Your implementation starts here. #
     ####################################
@@ -70,10 +69,33 @@ def build_pattern(terms=LEVEL_TERMS):
     #   "Sr." and "Sr" (a trailing "." needs care with \b);
     # - re.IGNORECASE.
 
+    variants = {
+        "entry level": r"entry[\s–—-]*level",
+        "intern": r"intern(?:ships?|s)?",
+        "director": r"directors?",
+		"new grad": r"new[\s–—-]+grad(?:uate)?s?",
+        "sr.": r"sr\.?",
+        "jr.": r"jr\.?",
+    }
+    alternatives = []
+    for term in sorted(terms, key=len, reverse=True):
+        term = term.strip()
+        if term:
+            words = [re.escape(word) for word in term.split()]
+            phrase = r"[\s–—-]+".join(words)
+            alternatives.append(variants.get(term.casefold(), phrase))
+
+    if not alternatives:
+        return re.compile(r"(?!)")
+
+    return re.compile(
+        r"(?<!\w)(?:" + "|".join(alternatives) + r")(?!\w)",
+        flags=re.IGNORECASE,
+    )
+
     ##################################
     # Your implementation ends here. #
     ##################################
-    return pattern
 
 
 _DEFAULT_PATTERN = None
@@ -93,15 +115,14 @@ def mask_text(text, pattern=None):
         if _DEFAULT_PATTERN is None:
             _DEFAULT_PATTERN = build_pattern(LEVEL_TERMS)
         pattern = _DEFAULT_PATTERN
-    masked = None
+
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    return pattern.sub(MASK_TOKEN, text)
     ##################################
     # Your implementation ends here. #
     ##################################
-    return masked
 
 
 def find_unmasked(texts, terms=LEVEL_TERMS):
@@ -120,12 +141,32 @@ def find_unmasked(texts, terms=LEVEL_TERMS):
               is the index in texts and snippet shows about 40 characters on
               either side of the match; MASK_TOKEN itself is never a hit
     """
-    hits = []
     ####################################
     # Your implementation starts here. #
     ####################################
+    alternatives = []
+    for term in sorted(terms, key=len, reverse=True):
+        words = term.strip().rstrip(".").split()
+        if not words:
+            continue
+        phrase = r"[\s–—-]*".join(re.escape(word) for word in words)
+        if len(phrase) <= 2:
+            phrase = rf"(?<!\w){phrase}(?!\w)"
+        alternatives.append(phrase)
 
+    if not alternatives:
+        return []
+
+    audit_pattern = re.compile("|".join(alternatives), flags=re.IGNORECASE)
+    mask_pattern = re.compile(re.escape(MASK_TOKEN), flags=re.IGNORECASE)
+    hits = []
+    for position, text in enumerate(texts):
+        searchable = mask_pattern.sub(" " * len(MASK_TOKEN), text)
+        for match in audit_pattern.finditer(searchable):
+            start, end = match.span()
+            snippet = text[max(0, start - 40):end + 40]
+            hits.append((position, text[start:end], snippet))
+    return hits
     ##################################
     # Your implementation ends here. #
     ##################################
-    return hits
