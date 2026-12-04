@@ -20,4 +20,4 @@ epochs: 3                    # proposal: 2-4
 warmup_fraction: 0.1         # linear warmup, then linear decay
 fp16: true
 class_weighted_loss: true
-num_workers: 4
+num_workers: 2                # TALC GPU jobs get 2 CPUs

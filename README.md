@@ -37,7 +37,7 @@ The dates and rules below come from our execution plan (Nov 17), which also has 
 3. Interactive work (notebooks, the smoke test):
 
    ```bash
-   salloc --partition=gpu --time=01:00:00 --gpus-per-node=1 --cpus-per-task=4 --mem=8G
+   salloc --partition=gpu --time=01:00:00 --gpus-per-node=1 --cpus-per-task=2 --mem=8G   # GPU jobs: at most 2 CPUs per user
    module load python/3.14.6
    module load cuda/12.6.2
    source .venv/bin/activate

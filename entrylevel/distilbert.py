@@ -343,6 +343,10 @@ def fit(config, train_df, val_df, device, run_dir=None):
         # 5. Validation macro-F1 on chunk-averaged predictions. Its time is
         # logged apart: it covers the full val split whatever train_fraction is,
         # so the smoke run's projection must not scale it.
+        if device.type == "cuda":
+            # Return the training activations' cached blocks before evaluation,
+            # which needs differently sized ones (a T4 ran out of memory here).
+            torch.cuda.empty_cache()
         val_start = time.perf_counter()
         val_probs = predict_proba(bundle, val_texts, config, device)
         val_seconds = time.perf_counter() - val_start
@@ -376,7 +380,7 @@ def fit(config, train_df, val_df, device, run_dir=None):
     return bundle, info
 
 
-def predict_proba(bundle, texts, config, device, batch_size=64):
+def predict_proba(bundle, texts, config, device, batch_size=32):
     """Return probabilities per posting, shape (len(texts), NUM_CLASSES).
 
     Chunk the texts, take the softmax of each chunk's logits, and combine the
