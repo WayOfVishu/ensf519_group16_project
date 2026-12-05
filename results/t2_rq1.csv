@@ -1,0 +1,4 @@
+test set,model,macro-F1,Internship/Entry,Associate,Mid-Senior,Director+,seeds
+LinkedIn test,Model A: BiLSTM + attention,0.692,0.809,0.518,0.754,0.685,1
+LinkedIn test,Model B: DistilBERT,0.719,0.828,0.574,0.785,0.69,1
+LinkedIn test,TF-IDF + LR,0.676,0.805,0.507,0.756,0.638,1
