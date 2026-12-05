@@ -4,3 +4,4 @@ run_id,timestamp,model,task,config,seed,split_version,train_fraction,val_macro_f
 20261204-172041_rq2_oof_baseline_s0_ab6b,2026-12-04T17:20:41,baseline,oof,configs/rq2_oof_baseline.yaml,0,v2,1.0000,,,,18.3952,9aaf9b3,"OOF k=5: macro-F1 0.654, flagged 18.8%"
 20261204-172037_baseline_s0_58cf,2026-12-04T17:20:37,baseline,train,configs/baseline.yaml,0,v2,1.0000,0.6729,0.6763,,20.0876,9aaf9b3,
 20261204-181858_rq2_oof_baseline_s0_6799,2026-12-04T18:18:58,baseline,oof,configs/rq2_oof_baseline.yaml,0,v2,1.0000,,,,25.4913,ada4102,"OOF k=5: macro-F1 0.670, flagged 19.4%"
+20261204-185752_bilstm_s0_0c1f,2026-12-04T18:57:52,bilstm,train,configs/bilstm.yaml,0,v2,1.0000,0.6760,0.6915,,18.9188,a83a536,
