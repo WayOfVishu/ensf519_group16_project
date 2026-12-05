@@ -251,9 +251,10 @@ def make_splits(cleaned, seed=0):
 def load_app_postings(path):
     """Load the 344 postings exported from our job-search app.
 
-    The export format is up to us: agree on it before writing this. Notebook
-    04 expects one row per posting with the columns posting_id, title, and
-    description.
+    Not used in the end: the populated app database could not be recovered, so
+    notebook 04 samples the hand-labelled set from the LinkedIn test split
+    instead. Kept for a CSV export with the columns posting_id, title, and
+    description (e.g. the app's discovered_jobs table: id, title, description).
 
     outputs:
         app_postings: DataFrame with posting_id, title, and description
@@ -262,7 +263,14 @@ def load_app_postings(path):
     ####################################
     # Your implementation starts here. #
     ####################################
-
+    app_postings = pd.read_csv(path, dtype={"posting_id": str})
+    missing = {"posting_id", "title", "description"} - set(app_postings.columns)
+    if missing:
+        raise ValueError(f"{path} is missing the columns {sorted(missing)}")
+    has_text = app_postings["description"].fillna("").str.strip() != ""
+    app_postings = (app_postings.loc[has_text, ["posting_id", "title", "description"]]
+                    .drop_duplicates("posting_id")
+                    .reset_index(drop=True))
     ##################################
     # Your implementation ends here. #
     ##################################
