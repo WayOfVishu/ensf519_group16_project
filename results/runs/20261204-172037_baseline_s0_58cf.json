@@ -10,7 +10,7 @@
     "train_fraction": 1.0,
     "val_macro_f1": 0.6729491491961735,
     "test_macro_f1": 0.6762610940606631,
-    "hand_macro_f1": null,
+    "hand_macro_f1": 0.6305263157894736,
     "wall_time_min": 20.087560230897118,
     "git_commit": "9aaf9b3",
     "notes": ""
@@ -119,6 +119,43 @@
         ]
       ],
       "n": 9356
+    },
+    "hand": {
+      "macro_f1": 0.6305263157894736,
+      "accuracy": 0.62,
+      "per_class_f1": {
+        "Internship/Entry": 0.5714285714285714,
+        "Associate": 0.48,
+        "Mid-Senior": 0.6285714285714286,
+        "Director+": 0.8421052631578947
+      },
+      "confusion": [
+        [
+          6,
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          6,
+          7,
+          0
+        ],
+        [
+          1,
+          0,
+          11,
+          2
+        ],
+        [
+          0,
+          0,
+          1,
+          8
+        ]
+      ],
+      "n": 50
     }
   },
   "info": {
