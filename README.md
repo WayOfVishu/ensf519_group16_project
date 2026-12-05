@@ -154,7 +154,7 @@ Each final run saves its model to `outputs/<run_id>/` (gitignored). These are th
 | --- | --- | --- | ---: | --- |
 | TF-IDF + LR | `20261204-172037_baseline_s0_58cf` | `model.joblib` (fitted scikit-learn pipeline) | 4 MB | in the submission ZIP |
 | Model A: BiLSTM + attention | `20261204-185752_bilstm_s0_0c1f` | `model.pt` (weights, vocabulary, config) | 17 MB | in the submission ZIP |
-| Model B: DistilBERT | `20261203-233949_distilbert_s0_8b06` | `model/` (Hugging Face `save_pretrained` folder) | ~260 MB | download: _link to be added_ |
+| Model B: DistilBERT | `20261203-233949_distilbert_s0_8b06` | `model/` (Hugging Face `save_pretrained` folder) | ~250 MB zipped | [download (GitHub release v1.0)](https://github.com/WayOfVishu/ensf519_group16_project/releases/download/v1.0/distilbert_model.zip); unzip into `outputs/20261203-233949_distilbert_s0_8b06/` |
 
 To use one, put its folder under `outputs/` and call the model's `load_bundle(run_dir, device)`; `python -m entrylevel.run --score-hand <run_id>` shows the full load-and-score path. Each run's config, scores, and training history are also in `results/runs/<run_id>.json`, so every number in the report traces to a run without the checkpoint.
 
