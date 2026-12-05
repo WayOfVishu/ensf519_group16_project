@@ -134,7 +134,7 @@ Notebook 06 writes every table as Markdown to `results/report_tables.md`.
 - Nobody changes the masking list or the splits after **Fri Nov 20** without telling the group. `save_splits()` refuses to overwrite a frozen split with a different one.
 - Tune on validation only. Use `--final` once per final model, and never pick a checkpoint by its test score.
 - `results/runs.csv` is append-only. On a merge conflict, keep both sides' rows.
-- No raw Kaggle data in the repo or the submission (`make_submission.py` refuses any CSV with a text column).
+- No raw Kaggle data files in the repo or the submission (`make_submission.py` refuses any CSV with a text column). Notebook outputs may quote a few postings as examples (notebook 00 shows a masked example and the mask review); the dataset's CC BY-SA 4.0 licence allows this with the attribution under "Data and licence".
 
 ## Data and licence
 
