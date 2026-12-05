@@ -1,0 +1,13 @@
+{
+  "kappa": 0.4057142857142857,
+  "raw_agreement": 0.5666666666666667,
+  "n": 60,
+  "per_pair": {
+    "Nic+Teresa": 0.18367346938775508,
+    "Teresa+Vihang": 0.5104895104895105,
+    "Vihang+Nic": 0.5138888888888888
+  },
+  "n_final": 50,
+  "n_dropped_no_majority": 10,
+  "source": "LinkedIn test split, 15 per posted level"
+}
