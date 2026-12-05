@@ -16,6 +16,6 @@ tfidf:
   sublinear_tf: true
 
 logreg:
-  C_grid: [1.0]                  # set to the best C from the baseline run, so folds don't re-tune
+  C_grid: [10.0]                  # set to the best C from the baseline run, so folds don't re-tune
   class_weight: balanced
   max_iter: 2000
