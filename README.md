@@ -81,7 +81,9 @@ ensf519_group16_project/
 ├── results/              # committed: runs.csv, runs/<run_id>.json, exhibit tables, rq2/
 ├── labelling/            # committed: labelling guide, final labels (ids only)
 ├── assets/               # figures for the report
-├── report.md             # report draft (exported to PDF for D2L)
+├── report.md             # the report (source)
+├── report.pdf            # the report as submitted on D2L (built by build_report.py)
+├── build_report.py       # report.md -> report.pdf, checks the 4-page body limit
 ├── make_submission.py
 ├── make_submission.sh
 ├── pyproject.toml
@@ -144,11 +146,31 @@ LinkedIn Job Postings (2023–24), [`arshkon/linkedin-job-postings`](https://www
 
 **Hand-labelled set:** 60 postings from the LinkedIn **test split**, 15 per posted level. Each was labelled blind (masked text only) by two of us, with the third breaking ties. The 50 with a two-of-three majority form the final set; the other 10 had no majority after the single tie-break round and were dropped. The proposal planned to use the 344 postings collected by our job-search web app, but the app's populated database could not be recovered. The cost: the hand-labelled set comes from the same 2023–24 period as the training data, so it cannot test the models on newer postings.
 
+## Trained checkpoints
+
+Each final run saves its model to `outputs/<run_id>/` (gitignored). These are the runs behind T2:
+
+| Model | Run id | Files | Size | Where |
+| --- | --- | --- | ---: | --- |
+| TF-IDF + LR | `20261204-172037_baseline_s0_58cf` | `model.joblib` (fitted scikit-learn pipeline) | 4 MB | in the submission ZIP |
+| Model A: BiLSTM + attention | `20261204-185752_bilstm_s0_0c1f` | `model.pt` (weights, vocabulary, config) | 17 MB | in the submission ZIP |
+| Model B: DistilBERT | `20261203-233949_distilbert_s0_8b06` | `model/` (Hugging Face `save_pretrained` folder) | ~260 MB | download: _link to be added_ |
+
+To use one, put its folder under `outputs/` and call the model's `load_bundle(run_dir, device)`; `python -m entrylevel.run --score-hand <run_id>` shows the full load-and-score path. Each run's config, scores, and training history are also in `results/runs/<run_id>.json`, so every number in the report traces to a run without the checkpoint.
+
+## Acknowledgements
+
+- **Dataset:** LinkedIn Job Postings (2023–24) by A. Koneru on Kaggle, CC BY-SA 4.0 (see "Data and licence"). Our changes: we merged the posted levels into 4 classes, removed the titles, cleaned the HTML, kept English postings of at least 50 words, and masked level words.
+- **Pretrained model:** `distilbert-base-uncased` (Sanh et al., 2019) from Hugging Face, Apache 2.0.
+- **Libraries:** PyTorch, Hugging Face Transformers, scikit-learn, cleanlab (Northcutt et al., 2021), pandas, NumPy, matplotlib, langdetect, kagglehub, and nbclient. Exact versions are in `uv.lock` (e.g. torch 2.14.1, transformers 5.23.0, scikit-learn 1.9.1, cleanlab 2.9.0).
+- **Compute:** the University of Calgary's TALC cluster.
+- **AI tools:** Anthropic's Claude (Opus 5.5) through Claude Code in VS Code helped write and debug code, documentation, and the report. The report's AI-use statement lists what it was used for and how we checked its output; all results were run and checked by us.
+
 ## Submission
 
-The graded deliverable is the report PDF on D2L. Upload it by **Thu Dec 3** (deadline Fri Dec 4, 11:59 PM; 48-hour grace to Sun Dec 6). If the rubric also asks for code, create the ZIP from this directory:
+Build the PDF with `uv run --no-project --with markdown --with pypdf python build_report.py` (needs Google Chrome); it fails if the body (Abstract to Conclusion) runs past 4 pages. The report PDF goes to the group dropbox on D2L, due **Fri Dec 4, 11:59 PM** (accepted until **Sun Dec 6, 11:59 PM**). Each of us also submits a 1-page individual reflection. For the code, either share the GitHub repository or create the ZIP from this directory:
 
 - macOS/Linux: `sh make_submission.sh`
 - Windows (PowerShell): `py make_submission.py`
 
-Both create `ENSF519_Group16_project_submission.zip` with the code, notebooks, configs, results, and report, and no data.
+Both create `ENSF519_Group16_project_submission.zip` with the code, notebooks, configs, results, report, and the checkpoints under 200 MB from `outputs/`, and no data. Copy the checkpoint folders from TALC first; the script prints which ones it included.

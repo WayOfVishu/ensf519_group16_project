@@ -25,6 +25,8 @@ TOP_LEVEL_FILES = (
     "06_results_and_figures.ipynb",
     "README.md",
     "report.md",
+    "report.pdf",
+    "build_report.py",
     "pyproject.toml",
     "uv.lock",
     "make_submission.sh",
@@ -41,6 +43,34 @@ FOLDERS = {
     "assets": ("*.png", "*.pdf", "*.svg"),
     "data/splits": ("split_ids.csv", "meta.json"),
 }
+
+# The final runs whose trained checkpoints (outputs/<run_id>/) go in the ZIP. outputs/ is gitignored,
+# so copy each folder from TALC first (README, "Trained checkpoints"). A run folder over
+# MAX_CHECKPOINT_MB is left out and must be shared as a download link instead (DistilBERT).
+CHECKPOINT_RUNS = (
+    "20261204-172037_baseline_s0_58cf",
+    "20261204-185752_bilstm_s0_0c1f",
+    "20261203-233949_distilbert_s0_8b06",
+)
+MAX_CHECKPOINT_MB = 200
+
+
+def checkpoint_files():
+    """Return the checkpoint files to include, and print which runs are missing or too large."""
+    files = []
+    for run_id in CHECKPOINT_RUNS:
+        run_dir = ROOT / "outputs" / run_id
+        run_files = [path for path in run_dir.rglob("*") if path.is_file()] if run_dir.is_dir() else []
+        size_mb = sum(path.stat().st_size for path in run_files) / 1e6
+        if not run_files:
+            print(f"  checkpoint missing, not included: outputs/{run_id}/ (copy it from TALC)")
+        elif size_mb > MAX_CHECKPOINT_MB:
+            print(f"  checkpoint too large ({size_mb:.0f} MB), not included: outputs/{run_id}/ (share a link)")
+        else:
+            print(f"  checkpoint included: outputs/{run_id}/ ({size_mb:.0f} MB)")
+            files.extend(run_files)
+    return files
+
 
 # A CSV with one of these columns holds posting text, which must not be
 # shared (Kaggle data).
@@ -68,6 +98,7 @@ def submission_files():
             if leaked:
                 raise ValueError(f"{path.relative_to(ROOT)} has posting text ({sorted(leaked)}); remove it")
 
+    files.extend(checkpoint_files())
     return sorted(set(files), key=lambda path: path.relative_to(ROOT).as_posix())
 
 

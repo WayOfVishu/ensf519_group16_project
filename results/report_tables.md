@@ -21,6 +21,21 @@
 | LinkedIn test | Model B: DistilBERT         |      0.719 |              0.828 |       0.574 |        0.785 |       0.69  |       1 |
 | LinkedIn test | TF-IDF + LR                 |      0.676 |              0.805 |       0.507 |        0.756 |       0.638 |       1 |
 
+## T6
+
+| model                       |   parameters | trained                | epochs run (best)   |   min per epoch |   total min |   val macro-F1 |   test macro-F1 |
+|:----------------------------|-------------:|:-----------------------|:--------------------|----------------:|------------:|---------------:|----------------:|
+| TF-IDF + LR                 |      200,004 | from scratch           | n/a (C tuned)       |           nan   |        20.1 |          0.673 |           0.676 |
+| Model A: BiLSTM + attention |    4,138,245 | from scratch           | 13 (11)             |             1.3 |        18.9 |          0.676 |           0.692 |
+| Model B: DistilBERT         |   66,957,316 | pretrained, fine-tuned | 3 (3)               |            29.7 |        97   |          0.714 |           0.719 |
+
+## Ablations
+
+| ablation                                     |   test macro-F1 (core) |   test macro-F1 (variant) |   hand macro-F1 (core) |   hand macro-F1 (variant) |
+|:---------------------------------------------|-----------------------:|--------------------------:|-----------------------:|--------------------------:|
+| Baseline: masked → unmasked text             |                  0.676 |                     0.679 |                  0.63  |                     0.629 |
+| DistilBERT: chunk average → first 512 tokens |                  0.719 |                     0.732 |                  0.669 |                     0.64  |
+
 ## T3
 
 |   Cohen's κ (pairs of labellers) |   Raw agreement |   Postings labelled |   Final set (two-of-three majority) |   Macro-F1, Model B: DistilBERT |
