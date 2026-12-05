@@ -2,6 +2,8 @@
 
 *Draft owner: Teresa · Keep it to one page · Used for the hand-labelled set (notebook 04) and the RQ2 hand check (notebook 05)*
 
+> **Status:** the class definitions and hard-case rules below (`_TODO_`) were never finished. The hand-labelled set (Dec 4–5) and the RQ2 hand check were labelled with only the task description and sheet rules on this page, so each of us applied our own judgement of the four levels. This is the most likely reason for the moderate agreement (κ = 0.41 on the hand-labelled set, 0.28 between the two hand-check judges), and the report says so.
+
 ## The task
 
 Read the description (title removed, level words shown as `[LEVEL]`) and choose the level that the **requirements** describe, not the level you think the employer meant to post. Label blind: don't look the posting up, and don't discuss it until both labels are in.

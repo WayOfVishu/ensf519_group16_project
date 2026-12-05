@@ -2,7 +2,7 @@
 __pycache__/
 .ipynb_checkpoints/
 
-# Data stays out of git (Kaggle terms, our app's postings). Only each split's
+# Data stays out of git (Kaggle data files). Only each split's
 # ids and metadata are committed, so all three of us can check that we train
 # on the same split.
 data/*

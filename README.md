@@ -60,7 +60,7 @@ ensf519_group16_project/
 ├── 01_baseline_and_leak_audit.ipynb  # Teresa: scoring, baseline, top features (F3)
 ├── 02_bilstm_attention.ipynb         # Teresa: Model A, attention plots
 ├── 03_distilbert.ipynb               # Vihang: Model B, smoke run, final runs
-├── 04_hand_labelled_set.ipynb        # all: pick ~100 app postings, blind labels, Cohen's κ (T3)
+├── 04_hand_labelled_set.ipynb        # all: 60 test-split postings, blind labels, Cohen's κ (T3, T5)
 ├── 05_rq2_cleanlab.ipynb             # Vihang + Nic: OOF probabilities, cleanlab, F2, hand check (T4)
 ├── 06_results_and_figures.ipynb      # Teresa: every table and figure for the report
 ├── entrylevel/
@@ -93,7 +93,7 @@ Complete the files marked with a star (*). Each stub has a docstring that gives 
 ## Workflow and hand-offs
 
 1. **Notebook 00** (by **Fri Nov 20**): freeze `data/splits/v1/`. Commit `split_ids.csv` and `meta.json`, and tell the group.
-2. **Notebook 01**: the baseline doubles as the leak audit. If a level word slipped through, extend `LEVEL_TERMS` and re-freeze the splits as v2 (notebook 00, section 9) before the Nov 20 cut-off.
+2. **Notebook 01**: the baseline doubles as the leak audit. If a level word slipped through, extend `LEVEL_TERMS` and re-freeze the splits as v2 (notebook 00, section 9) before the Nov 20 cut-off. **The final split is v2** (Dec 3: `mid-senior` added to the mask); every final run uses it.
 3. **Notebooks 02 and 03** train on the frozen split; **04** runs in parallel.
 4. **Notebook 05** needs the baseline (and optionally a deep model).
 5. **Notebook 06** builds the report's exhibits once the numbers are frozen (**Sun Nov 29**).
@@ -117,25 +117,32 @@ Each run saves its model to `outputs/<run_id>/`, appends one row to `results/run
 | Exhibit | Command or notebook |
 | --- | --- |
 | T1 | notebook 00 (writes `results/t1_class_counts.csv`) |
-| T2, F1 | `python -m entrylevel.run configs/{baseline,bilstm,distilbert}.yaml --final` (seeds 0–2), then notebook 06 |
-| T3 | notebook 04 (writes `results/kappa.json`), then notebook 06 |
+| T2, F1 | `python -m entrylevel.run configs/{baseline,bilstm,distilbert}.yaml --final` (seed 0 only), then `--score-hand <run_id>` for each once notebook 04 is done, then notebook 06 |
+| T3, T5 | notebook 04 (writes `results/kappa.json` and `results/hand_vs_posted*.csv`), then notebook 06 |
 | F2, T4 | `python -m entrylevel.run configs/rq2_oof_baseline.yaml`, then notebook 05 |
 | F3 | notebook 01 (writes `results/f3_top_features_<version>.csv`) |
+| BiLSTM attention examples | notebook 02, last cell (writes `assets/bilstm_attention_*.png`) |
+
+Notebook 06 writes every table as Markdown to `results/report_tables.md`.
+
+**Running a whole notebook on a TALC GPU:** `sbatch -J nb05 slurm/notebook.sbatch 05_rq2_cleanlab.ipynb 7 19 21` executes it in place, skipping the listed code cells (by index in the notebook), which keep their saved outputs. For notebook 05, skip 7 (would start a new OOF run), 19 (would redraw the judged hand-check sample), and 21 (needs the judged sheets).
+
+**AMD GPU (ROCm on Windows):** notebook 02 turns off MIOpen for the LSTM (`torch.backends.cudnn.enabled = False` when `torch.version.hip` is set), because MIOpen fails to compile its LSTM kernels there. Notebook 05 embeds with `batch_size=32`, because full 512-token batches of 64 hit a path about 25 times slower. Neither change affects NVIDIA/TALC runs.
 
 ## Rules we agreed on
 
 - Nobody changes the masking list or the splits after **Fri Nov 20** without telling the group. `save_splits()` refuses to overwrite a frozen split with a different one.
 - Tune on validation only. Use `--final` once per final model, and never pick a checkpoint by its test score.
 - `results/runs.csv` is append-only. On a merge conflict, keep both sides' rows.
-- No raw Kaggle data or app postings in the repo or the submission (`make_submission.py` refuses any CSV with a text column).
+- No raw Kaggle data in the repo or the submission (`make_submission.py` refuses any CSV with a text column).
 
 ## Data and licence
 
 LinkedIn Job Postings (2023–24), [`arshkon/linkedin-job-postings`](https://www.kaggle.com/datasets/arshkon/linkedin-job-postings) on Kaggle (A. Koneru), about 124k postings. Download it with notebook 00, section 1.
 
-- **Licence:** _TODO (notebook 00, section 1)_
+- **Licence:** CC BY-SA 4.0 (the licence on the Kaggle upload; checked on 2026-12-05 through Kaggle's API). It allows sharing and adapting the data with credit to the creator, a link to the licence, a note of what we changed, and share-alike. The postings were scraped from LinkedIn, so the Kaggle licence may not cover the underlying text: the data files stay out of the repo.
 
-The hand-labelled set is ~100 of the 344 postings collected by our job-search web app; only the posting text is used.
+**Hand-labelled set:** 60 postings from the LinkedIn **test split**, 15 per posted level. Each was labelled blind (masked text only) by two of us, with the third breaking ties. The 50 with a two-of-three majority form the final set; the other 10 had no majority after the single tie-break round and were dropped. The proposal planned to use the 344 postings collected by our job-search web app, but the app's populated database could not be recovered. The cost: the hand-labelled set comes from the same 2023–24 period as the training data, so it cannot test the models on newer postings.
 
 ## Submission
 

@@ -43,7 +43,7 @@ FOLDERS = {
 }
 
 # A CSV with one of these columns holds posting text, which must not be
-# shared (Kaggle terms, our app's postings).
+# shared (Kaggle data).
 TEXT_COLUMNS = {"text", "text_unmasked", "description", "title"}
 
 

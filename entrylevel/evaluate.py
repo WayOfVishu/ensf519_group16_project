@@ -15,7 +15,7 @@ def macro_f1(y_true, y_pred):
     """Return the macro-averaged F1 score over the NUM_CLASSES classes.
 
     Average over labels=range(NUM_CLASSES), so every score averages the same
-    four classes. On the ~100-posting hand-labelled set a class may be missing
+    four classes. On the 50-posting hand-labelled set a class may be missing
     from y_true; then its F1 is undefined, so say in the report how you
     handled it.
 
