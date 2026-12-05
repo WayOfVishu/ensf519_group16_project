@@ -46,6 +46,7 @@ def build_baseline(config, C):
         tfidf_params["ngram_range"] = tuple(tfidf_params["ngram_range"])
 
     logreg_params = dict(config.get("logreg", {}))
+    logreg_params.pop("C_grid", None)
     logreg_params["C"] = C
 
     pipeline = Pipeline(
