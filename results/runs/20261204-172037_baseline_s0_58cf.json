@@ -1,0 +1,134 @@
+{
+  "row": {
+    "run_id": "20261204-172037_baseline_s0_58cf",
+    "timestamp": "2026-12-04T17:20:37",
+    "model": "baseline",
+    "task": "train",
+    "config": "configs/baseline.yaml",
+    "seed": 0,
+    "split_version": "v2",
+    "train_fraction": 1.0,
+    "val_macro_f1": 0.6729491491961735,
+    "test_macro_f1": 0.6762610940606631,
+    "hand_macro_f1": null,
+    "wall_time_min": 20.087560230897118,
+    "git_commit": "9aaf9b3",
+    "notes": ""
+  },
+  "config": {
+    "model": "baseline",
+    "task": "train",
+    "split_version": "v2",
+    "seed": 0,
+    "text_column": "text",
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "max_features": 50000,
+      "min_df": 2,
+      "sublinear_tf": true
+    },
+    "logreg": {
+      "C_grid": [
+        0.1,
+        0.3,
+        1.0,
+        3.0,
+        10.0
+      ],
+      "class_weight": "balanced",
+      "max_iter": 2000
+    },
+    "config_path": "configs/baseline.yaml",
+    "train_fraction": 1.0
+  },
+  "final": true,
+  "scores": {
+    "val": {
+      "macro_f1": 0.6729491491961735,
+      "accuracy": 0.7315378860745966,
+      "per_class_f1": {
+        "Internship/Entry": 0.8037457135320496,
+        "Associate": 0.5166744950681071,
+        "Mid-Senior": 0.7320802005012531,
+        "Director+": 0.6392961876832844
+      },
+      "confusion": [
+        [
+          3047,
+          180,
+          534,
+          25
+        ],
+        [
+          127,
+          550,
+          290,
+          9
+        ],
+        [
+          601,
+          411,
+          2921,
+          167
+        ],
+        [
+          21,
+          12,
+          135,
+          327
+        ]
+      ],
+      "n": 9357
+    },
+    "test": {
+      "macro_f1": 0.6762610940606631,
+      "accuracy": 0.7418768704574604,
+      "per_class_f1": {
+        "Internship/Entry": 0.8046037835692552,
+        "Associate": 0.5066014669926651,
+        "Mid-Senior": 0.7558743507296561,
+        "Director+": 0.6379647749510763
+      },
+      "confusion": [
+        [
+          3041,
+          207,
+          516,
+          22
+        ],
+        [
+          176,
+          518,
+          273,
+          9
+        ],
+        [
+          541,
+          332,
+          3056,
+          171
+        ],
+        [
+          15,
+          12,
+          141,
+          326
+        ]
+      ],
+      "n": 9356
+    }
+  },
+  "info": {
+    "best_C": 10.0,
+    "val_macro_f1_by_C": {
+      "0.1": 0.5670448234006839,
+      "0.3": 0.6160702545055171,
+      "1.0": 0.6485229543708575,
+      "3.0": 0.6618240917311001,
+      "10.0": 0.6729491491961735
+    }
+  }
+}

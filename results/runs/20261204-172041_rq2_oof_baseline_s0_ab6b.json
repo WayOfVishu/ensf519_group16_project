@@ -1,0 +1,121 @@
+{
+  "row": {
+    "run_id": "20261204-172041_rq2_oof_baseline_s0_ab6b",
+    "timestamp": "2026-12-04T17:20:41",
+    "model": "baseline",
+    "task": "oof",
+    "config": "configs/rq2_oof_baseline.yaml",
+    "seed": 0,
+    "split_version": "v2",
+    "train_fraction": 1.0,
+    "val_macro_f1": null,
+    "test_macro_f1": null,
+    "hand_macro_f1": null,
+    "wall_time_min": 18.39518138874943,
+    "git_commit": "9aaf9b3",
+    "notes": "OOF k=5: macro-F1 0.654, flagged 18.8%"
+  },
+  "config": {
+    "model": "baseline",
+    "task": "oof",
+    "split_version": "v2",
+    "seed": 0,
+    "text_column": "text",
+    "k_folds": 5,
+    "oof_splits": [
+      "train",
+      "val",
+      "test"
+    ],
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "max_features": 50000,
+      "min_df": 2,
+      "sublinear_tf": true
+    },
+    "logreg": {
+      "C_grid": [
+        1.0
+      ],
+      "class_weight": "balanced",
+      "max_iter": 2000
+    },
+    "config_path": "configs/rq2_oof_baseline.yaml",
+    "train_fraction": 1.0
+  },
+  "final": false,
+  "scores": {
+    "oof": {
+      "macro_f1": 0.6536302230353885,
+      "accuracy": 0.7065550817113968,
+      "per_class_f1": {
+        "Internship/Entry": 0.784463307188138,
+        "Associate": 0.5153952392558291,
+        "Mid-Senior": 0.7084098081417611,
+        "Director+": 0.6062525375558262
+      },
+      "confusion": [
+        [
+          29204,
+          3243,
+          5017,
+          392
+        ],
+        [
+          1140,
+          6344,
+          2014,
+          264
+        ],
+        [
+          6094,
+          5098,
+          26825,
+          2982
+        ],
+        [
+          162,
+          171,
+          878,
+          3733
+        ]
+      ],
+      "n": 93561
+    },
+    "flagged_share": 0.18827289148256218,
+    "by_label": [
+      {
+        "posted_label": "Internship/Entry",
+        "n": 37856,
+        "flagged": 5818,
+        "flagged_share": 0.1536876584953508,
+        "flagged_read_higher_share": 0.1536876584953508
+      },
+      {
+        "posted_label": "Associate",
+        "n": 9762,
+        "flagged": 2137,
+        "flagged_share": 0.2189100594140545,
+        "flagged_read_higher_share": 0.16400327801679984
+      },
+      {
+        "posted_label": "Mid-Senior",
+        "n": 40999,
+        "flagged": 8867,
+        "flagged_share": 0.2162735676479914,
+        "flagged_read_higher_share": 0.041561989316812605
+      },
+      {
+        "posted_label": "Director+",
+        "n": 4944,
+        "flagged": 793,
+        "flagged_share": 0.16039644012944984,
+        "flagged_read_higher_share": 0.0
+      }
+    ]
+  },
+  "info": {}
+}
