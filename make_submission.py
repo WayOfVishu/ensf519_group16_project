@@ -1,7 +1,8 @@
-"""Build a ZIP of the project's code, notebooks, configs, and results, with no data.
+"""Build the code submission ZIP: only the files needed to reproduce our results.
 
-The graded deliverable is the report PDF on D2L. Use this only if the rubric
-also asks for the code.
+The report and reflections are separate PDFs on D2L, so they are not included.
+Everything here is an allowlist: virtual environments, build output, caches, raw
+data, labelling sheets with posting text, and superseded runs are never added.
 """
 
 import csv
@@ -24,9 +25,6 @@ TOP_LEVEL_FILES = (
     "05_rq2_cleanlab.ipynb",
     "06_results_and_figures.ipynb",
     "README.md",
-    "report.md",
-    "report.pdf",
-    "build_report.py",
     "pyproject.toml",
     "uv.lock",
     "make_submission.sh",
@@ -41,8 +39,12 @@ FOLDERS = {
     "labelling": ("*.md", "*.csv"),
     "results": ("*.csv", "*.json"),
     "assets": ("*.png", "*.pdf", "*.svg"),
-    "data/splits": ("split_ids.csv", "meta.json"),
+    "data/splits/v2": ("split_ids.csv", "meta.json"),  # v1 was superseded by the leak fix
 }
+
+# Allowlisted files that are superseded: the first RQ2 out-of-fold run, replaced by
+# 20261204-181858_rq2_oof_baseline_s0_6799 (its run log stays in results/runs/).
+EXCLUDE = ("results/rq2/20261204-172041_rq2_oof_baseline_s0_ab6b_*",)
 
 # The final runs whose trained checkpoints (outputs/<run_id>/) go in the ZIP. outputs/ is gitignored,
 # so copy each folder from TALC first (README, "Trained checkpoints"). A run folder over
@@ -86,6 +88,7 @@ def submission_files():
                 path for path in (ROOT / folder).rglob(pattern)
                 if path.is_file()
                 and not any(part.startswith(".") for part in path.relative_to(ROOT).parts)
+                and not any(path.relative_to(ROOT).match(excluded) for excluded in EXCLUDE)
             )
 
     for path in files:
@@ -116,7 +119,8 @@ def main():
     finally:
         temporary_path.unlink(missing_ok=True)
 
-    print(f"Created {OUTPUT.name} ({len(files)} files)")
+    size_mb = OUTPUT.stat().st_size / 1e6
+    print(f"Created {OUTPUT.name} ({len(files)} files, {size_mb:.0f} MB)")
 
 
 if __name__ == "__main__":

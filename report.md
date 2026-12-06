@@ -103,7 +103,7 @@ From the description alone, with titles removed and level words masked, seniorit
 
 ## Contribution Statement
 
-⟦Confirm and edit; this follows the owners in our execution plan.⟧ **Nic Boilard:** data pipeline, cleaning, masking, and the frozen splits (notebook 00, `data.py`, `masking.py`); RQ2 with Vihang (notebook 05); hand labelling and the RQ2 hand check. **Teresa Lavoie:** scoring code, the baseline and leak audit (notebook 01), Model A (notebook 02, `bilstm.py`), the results notebook (06), the labelling guide, and report editing; hand labelling and the RQ2 hand check. **Vihang Shah:** Model B (notebook 03, `distilbert.py`), the RQ2 pipeline (notebook 05, `cleanlab_rq2.py`), the hand-labelled set (notebook 04), the TALC runs, and hand labelling.
+⟦Confirm and edit; this follows the owners in our execution plan.⟧ **Nic Boilard:** data pipeline, cleaning, masking, and the frozen splits (notebook 00, `data.py`, `masking.py`); RQ2 with Vihang (notebook 05); hand labelling and the RQ2 hand check. **Teresa Lavoie:** scoring code, the baseline and leak audit (notebook 01), Model A (notebook 02, `bilstm.py`), the results notebook (06), the labelling guide, and report editing; hand labelling and the RQ2 hand check. **Vihang Shah:** Model B (notebook 03, `distilbert.py`), the RQ2 pipeline (notebook 05, `cleanlab_rq2.py`), the hand-labelled set (notebook 04), the TALC runs and ablations, hand labelling, and the first full draft of the report.
 
 ## AI-Use Statement
 

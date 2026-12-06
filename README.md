@@ -81,9 +81,9 @@ ensf519_group16_project/
 ├── results/              # committed: runs.csv, runs/<run_id>.json, exhibit tables, rq2/
 ├── labelling/            # committed: labelling guide, final labels (ids only)
 ├── assets/               # figures for the report
-├── report.md             # the report (source)
-├── report.pdf            # the report as submitted on D2L (built by build_report.py)
-├── build_report.py       # report.md -> report.pdf, checks the 4-page body limit
+├── report.md             # early report draft (repo only; the submitted report is the PDF on D2L)
+├── report.pdf            # that draft as a PDF, built by build_report.py (repo only)
+├── build_report.py       # report.md -> report.pdf (repo only)
 ├── make_submission.py
 ├── make_submission.sh
 ├── pyproject.toml
@@ -168,9 +168,9 @@ To use one, put its folder under `outputs/` and call the model's `load_bundle(ru
 
 ## Submission
 
-Build the PDF with `uv run --no-project --with markdown --with pypdf python build_report.py` (needs Google Chrome); it fails if the body (Abstract to Conclusion) runs past 4 pages. The report PDF goes to the group dropbox on D2L, due **Fri Dec 4, 11:59 PM** (accepted until **Sun Dec 6, 11:59 PM**). Each of us also submits a 1-page individual reflection. For the code, either share the GitHub repository or create the ZIP from this directory:
+The report PDF goes to the group dropbox on D2L, due **Fri Dec 4, 11:59 PM** (accepted until **Sun Dec 6, 11:59 PM**). Each of us also submits a 1-page individual reflection. For the code, either share the GitHub repository or create the ZIP from this directory:
 
 - macOS/Linux: `sh make_submission.sh`
 - Windows (PowerShell): `py make_submission.py`
 
-Both create `ENSF519_Group16_project_submission.zip` with the code, notebooks, configs, results, report, and the checkpoints under 200 MB from `outputs/`, and no data. Copy the checkpoint folders from TALC first; the script prints which ones it included.
+Both create `ENSF519_Group16_project_submission.zip` with only what is needed to reproduce our results: the code, notebooks, configs, Slurm scripts, frozen `v2` split ids, logged runs and results, figures, and the checkpoints under 200 MB from `outputs/`. It leaves out the data (download it from Kaggle, see Setup), the labelling sheets with posting text, the superseded `v1` split and first RQ2 run, and the report drafts. Copy the checkpoint folders from TALC first; the script prints which ones it included.
